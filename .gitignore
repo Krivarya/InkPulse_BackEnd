@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+
+# Environment
+.env
+*.local
+
+# Logs
+logs/
+*.log
