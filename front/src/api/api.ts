@@ -168,32 +168,55 @@ interface BackendMasterRating {
 // ── Хранилище токенов ─────────────────────────────────────────────────────────
 
 export const TokenStore = {
-  getAccess: () => localStorage.getItem("accessToken"),
-  getRefresh: () => localStorage.getItem("refreshToken"),
-  set: (access: string, refresh: string) => {
-    localStorage.setItem("accessToken", access);
-    localStorage.setItem("refreshToken", refresh);
+  getAccess: () => sessionStorage.getItem("accessToken"),
+  getRefresh: () => null as string | null,
+  set: (access: string, _refresh?: string) => {
+    sessionStorage.setItem("accessToken", access);
   },
   clear: () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("currentUser");
+    sessionStorage.removeItem("accessToken");
+    sessionStorage.removeItem("currentUser");
   },
   getUser: (): UserDto | null => {
-    const raw = localStorage.getItem("currentUser");
+    const raw = sessionStorage.getItem("currentUser");
     return raw ? JSON.parse(raw) : null;
   },
   setUser: (user: UserDto) => {
-    localStorage.setItem("currentUser", JSON.stringify(user));
+    sessionStorage.setItem("currentUser", JSON.stringify(user));
   },
 };
 
 // ── Базовый fetch с авторизацией ──────────────────────────────────────────────
 
+let refreshInFlight: Promise<AuthResponse> | null = null;
+
+async function refreshSession(): Promise<AuthResponse> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Refresh failed");
+        const data: AuthResponse = await res.json();
+        TokenStore.set(data.accessToken);
+        TokenStore.setUser(data.user);
+        return data;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  withAuth = false
+  withAuth = false,
+  retryOn401 = true
 ): Promise<T> {
   const isFormData = options.body instanceof FormData;
   const headers: Record<string, string> = {
@@ -206,7 +229,20 @@ async function request<T>(
     if (token) headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+
+  if (res.status === 401 && withAuth && retryOn401 && path !== "/auth/refresh") {
+    try {
+      await refreshSession();
+      return request<T>(path, options, withAuth, false);
+    } catch {
+      TokenStore.clear();
+    }
+  }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: res.statusText }));
@@ -254,12 +290,14 @@ export async function apiLogin(
   });
 }
 
-export async function apiRefresh(refreshToken: string): Promise<AuthResponse> {
+export async function apiRefresh(refreshToken = ""): Promise<AuthResponse> {
   if (API_MODE === "mock") return mockRefresh(refreshToken);
-  return request("/auth/refresh", {
-    method: "POST",
-    body: JSON.stringify({ refreshToken }),
-  });
+  return refreshSession();
+}
+
+export async function apiLogout(): Promise<void> {
+  if (API_MODE === "mock") return;
+  await request("/auth/logout", { method: "POST" });
 }
 
 export async function apiGetMe(): Promise<UserDto> {

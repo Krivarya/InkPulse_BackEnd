@@ -9,12 +9,12 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { TokenStore, apiGetMe, type UserDto } from "../api/api";
+import { TokenStore, apiGetMe, apiLogout, apiRefresh, type UserDto } from "../api/api";
 
 interface AuthContextValue {
   user: UserDto | null;
   isLoading: boolean;
-  login: (user: UserDto, access: string, refresh: string) => void;
+  login: (user: UserDto, access: string, refresh?: string) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -22,12 +22,10 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  // Берём из localStorage, чтобы не сбрасываться при обновлении страницы
   const [user, setUser] = useState<UserDto | null>(TokenStore.getUser());
-  const [isLoading, setIsLoading] = useState(!!TokenStore.getAccess());
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Если есть токен — обновляем данные пользователя при монтировании
     if (TokenStore.getAccess()) {
       apiGetMe()
         .then((u) => {
@@ -35,23 +33,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           TokenStore.setUser(u);
         })
         .catch(() => {
-          // Токен протух / недействителен
           TokenStore.clear();
           setUser(null);
         })
         .finally(() => setIsLoading(false));
     } else {
-      setIsLoading(false);
+      // Если открыли новую вкладку (sessionStorage пуст), пробуем обновиться по HttpOnly refresh cookie
+      apiRefresh()
+        .then((res) => {
+          setUser(res.user);
+        })
+        .catch(() => {
+          TokenStore.clear();
+          setUser(null);
+        })
+        .finally(() => setIsLoading(false));
     }
   }, []);
 
-  const login = (u: UserDto, access: string, refresh: string) => {
+  const login = (u: UserDto, access: string, refresh?: string) => {
     TokenStore.set(access, refresh);
     TokenStore.setUser(u);
     setUser(u);
   };
 
   const logout = () => {
+    apiLogout().catch(() => {});
     TokenStore.clear();
     setUser(null);
   };

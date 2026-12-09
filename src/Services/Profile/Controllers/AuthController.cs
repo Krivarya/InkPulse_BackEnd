@@ -10,6 +10,8 @@ namespace InkPulse.Controllers;
 [Route("auth")]
 public class AuthController(AuthService service) : ControllerBase
 {
+    private const string RefreshCookieName = "refreshToken";
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
     {
@@ -17,6 +19,7 @@ public class AuthController(AuthService service) : ControllerBase
         if (!result.Success)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
+        SetRefreshCookie(result.Data!.RefreshToken);
         return Ok(result.Data);
     }
 
@@ -27,17 +30,36 @@ public class AuthController(AuthService service) : ControllerBase
         if (!result.Success)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
+        SetRefreshCookie(result.Data!.RefreshToken);
         return Ok(result.Data);
     }
 
     [HttpPost("refresh")]
-    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest request)
+    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest? request)
     {
-        var result = await service.RefreshAsync(request);
-        if (!result.Success)
-            return StatusCode(result.StatusCode, new { message = result.Error });
+        var token = Request.Cookies[RefreshCookieName];
+        if (string.IsNullOrWhiteSpace(token))
+            token = request?.RefreshToken;
 
+        if (string.IsNullOrWhiteSpace(token))
+            return Unauthorized(new { message = "Refresh token отсутствует" });
+
+        var result = await service.RefreshAsync(new RefreshRequest(token));
+        if (!result.Success)
+        {
+            DeleteRefreshCookie();
+            return StatusCode(result.StatusCode, new { message = result.Error });
+        }
+
+        SetRefreshCookie(result.Data!.RefreshToken);
         return Ok(result.Data);
+    }
+
+    [HttpPost("logout")]
+    public IActionResult Logout()
+    {
+        DeleteRefreshCookie();
+        return NoContent();
     }
 
     [Authorize]
@@ -53,5 +75,28 @@ public class AuthController(AuthService service) : ControllerBase
             return Unauthorized(new { message = "Пользователь не найден" });
 
         return Ok(user);
+    }
+
+    private void SetRefreshCookie(string refreshToken)
+    {
+        Response.Cookies.Append(RefreshCookieName, refreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = Request.IsHttps,
+            Expires = DateTimeOffset.UtcNow.AddDays(7),
+            Path = "/"
+        });
+    }
+
+    private void DeleteRefreshCookie()
+    {
+        Response.Cookies.Delete(RefreshCookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = Request.IsHttps,
+            Path = "/"
+        });
     }
 }
