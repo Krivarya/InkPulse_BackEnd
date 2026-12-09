@@ -345,13 +345,18 @@ export async function apiGetProfile(userId: number): Promise<ProfileDto> {
 }
 
 export async function apiUpdateMyProfile(
-  description: string,
-  contacts: string
+  description?: string,
+  contacts?: string,
+  name?: string
 ): Promise<void> {
-  if (API_MODE === "mock") return mockUpdateMyProfile(description, contacts);
+  if (API_MODE === "mock") return mockUpdateMyProfile(description ?? "", contacts ?? "");
   await request("/profiles/me", {
     method: "PUT",
-    body: JSON.stringify({ description, contacts }),
+    body: JSON.stringify({
+      ...(name !== undefined ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(contacts !== undefined ? { contacts } : {}),
+    }),
   }, true);
 }
 
