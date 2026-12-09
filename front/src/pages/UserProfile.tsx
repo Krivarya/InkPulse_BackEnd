@@ -352,7 +352,10 @@ function UserProfile() {
             <div className="flex flex-col justify-center items-center gap-5">
               <Avatar src={profile.avatarBase64} size={173} isEditable={isOwner} />
               {isOwner && (
-                <button className="Button_3" onClick={() => navigate("/cabinet_edit")}>
+                <button
+                  className="Button_3"
+                  onClick={() => navigate(isMaster ? "/cabinet_edit" : "/Cabinet_user")}
+                >
                   редактировать
                 </button>
               )}
@@ -375,26 +378,26 @@ function UserProfile() {
             </div>
           </div>
 
-          {/* Контакты + галерея */}
-          <div className="flex flex-col relative w-full gap-6">
-            <div className="w-full min-w-0">
-              <div className="flex flex-row items-center gap-4 mb-2">
-                <div className="shrink-0">Галерея работ</div>
-                <div className="grow border h-0" />
-              </div>
-              <div className="w-full min-w-0 overflow-hidden">
-                <ImageGallery galleryItems={galleryItems} isEditable={false} />
-              </div>
-            </div>
-
-            <div className={`grid gap-6 w-full ${isMaster ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
-              <div className="w-full bg-[#1B1D24] border border-[#2A2D36] rounded-2xl">
-                <div className="h-[282px] w-full flex flex-col gap-3 rounded-2xl overflow-y-auto px-5 py-5 whitespace-pre-wrap">
-                  {profile.contacts || "Контакты не указаны"}
+          {/* Контакты + галерея (только для мастеров и дизайнеров) */}
+          {isMaster && (
+            <div className="flex flex-col relative w-full gap-6">
+              <div className="w-full min-w-0">
+                <div className="flex flex-row items-center gap-4 mb-2">
+                  <div className="shrink-0">Галерея работ</div>
+                  <div className="grow border h-0" />
+                </div>
+                <div className="w-full min-w-0 overflow-hidden">
+                  <ImageGallery galleryItems={galleryItems} isEditable={false} />
                 </div>
               </div>
 
-              {isMaster && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
+                <div className="w-full bg-[#1B1D24] border border-[#2A2D36] rounded-2xl">
+                  <div className="h-[282px] w-full flex flex-col gap-3 rounded-2xl overflow-y-auto px-5 py-5 whitespace-pre-wrap">
+                    {profile.contacts || "Контакты не указаны"}
+                  </div>
+                </div>
+
                 <div className="w-full">
                   <MasterCalendar
                     busySlots={busySlots}
@@ -402,12 +405,13 @@ function UserProfile() {
                     onBookDate={handleBookDate}
                   />
                 </div>
-              )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Секция отзывов */}
+        {/* Секция отзывов (только для мастеров и дизайнеров) */}
+        {isMaster && (
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-5 flex-wrap">
             <div className="text-[28px]">Отзывы</div>
@@ -464,6 +468,7 @@ function UserProfile() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
