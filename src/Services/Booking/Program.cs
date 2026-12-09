@@ -1,0 +1,103 @@
+using System.Text;
+using InkPulse.Booking.Data;
+using InkPulse.Booking.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+DotNetEnv.Env.TraversePath().Load();
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration["BOOKING_CONNECTION_STRING"]
+    ?? builder.Configuration.GetConnectionString("Postgres")
+    ?? throw new InvalidOperationException("BOOKING_CONNECTION_STRING is not configured.");
+
+var jwtKey = builder.Configuration["JWT_SIGNING_KEY"]
+    ?? throw new InvalidOperationException("JWT_SIGNING_KEY is not configured.");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "inkpulse.profile";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "inkpulse.api";
+
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var firstError = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Ошибка валидации";
+
+            return new BadRequestObjectResult(new { message = firstError });
+        };
+    });
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddHealthChecks();
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod());
+});
+
+builder.Services.AddDbContext<BookingDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+builder.Services.AddSingleton<RabbitMqPublisher>();
+builder.Services.AddScoped<BookingService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
+    _ = db.Model;
+    await db.Database.CanConnectAsync();
+}
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new { message = "Внутренняя ошибка сервера" });
+    });
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health");
+
+app.Run();

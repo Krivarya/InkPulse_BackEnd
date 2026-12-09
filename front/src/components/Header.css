@@ -1,0 +1,100 @@
+.HeaderButton:hover {
+     color:#9747FF;
+}
+.dropdown-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Круглая кнопка */
+.dropdown-button {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: #553D79;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.dropdown-button:hover {
+  transform: scale(1.05);
+  background: #2C1E42;
+  box-shadow: 0 4px 12px rgba(108, 99, 255, 0.4);
+}
+
+.dropdown-button:active {
+  transform: scale(0.95);
+}
+
+.dropdown-icon {
+  color: white;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+/* Выпадающее меню */
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 200px;
+  background: #2C1E42;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  z-index: 1000;
+  animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Пункты меню */
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 24px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  font-family: inherit;
+}
+
+.dropdown-item:hover {
+  background: #2C1E42;
+  color: white;
+  padding-left: 24px;
+}
+
+.dropdown-item:not(:last-child) {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.dropdown-button-active{
+    background: #2C1E42;
+}
+
+.item-icon {
+  font-size: 18px;
+  width: 24px;
+}

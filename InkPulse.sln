@@ -6,13 +6,13 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A1B2C3D4-000
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Services", "Services", "{A1B2C3D4-0002-4000-8000-000000000002}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Profile.Api", "src\Services\Profile\InkPulse.Profile.Api\InkPulse.Profile.Api.csproj", "{B1B2C3D4-0001-4000-8000-000000000001}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Profile.Api", "src\Services\Profile\InkPulse.Profile.Api.csproj", "{B1B2C3D4-0001-4000-8000-000000000001}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Communities.Api", "src\Services\Communities\InkPulse.Communities.Api\InkPulse.Communities.Api.csproj", "{B1B2C3D4-0002-4000-8000-000000000002}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Communities.Api", "src\Services\Communities\InkPulse.Communities.Api.csproj", "{B1B2C3D4-0002-4000-8000-000000000002}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Booking.Api", "src\Services\Booking\InkPulse.Booking.Api\InkPulse.Booking.Api.csproj", "{B1B2C3D4-0003-4000-8000-000000000003}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Booking.Api", "src\Services\Booking\InkPulse.Booking.Api.csproj", "{B1B2C3D4-0003-4000-8000-000000000003}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Chat.Api", "src\Services\Chat\InkPulse.Chat.Api\InkPulse.Chat.Api.csproj", "{B1B2C3D4-0004-4000-8000-000000000004}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InkPulse.Chat.Api", "src\Services\Chat\InkPulse.Chat.Api.csproj", "{B1B2C3D4-0004-4000-8000-000000000004}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

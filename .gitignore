@@ -16,3 +16,6 @@ out/
 # Logs
 logs/
 *.log
+
+# Scripts
+scripts/node_modules/

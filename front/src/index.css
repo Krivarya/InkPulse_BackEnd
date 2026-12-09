@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+html {
+  margin: 0;
+  background-color: #16171d;
+}
+
+body{
+  font-family: "El Messiri", sans-serif;
+     font-size: 24px;
+     color: white
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
