@@ -16,11 +16,12 @@ import { LoadingScreen, Spinner } from "../components/Spinner";
 import { Avatar } from "../components/Avatar";
 
 function Cabinet_edit() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, refreshUser, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [profile, setProfile] = useState<ProfileDto | null>(null);
+  const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [contacts, setContacts] = useState("");
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
@@ -34,9 +35,11 @@ function Cabinet_edit() {
     if (authLoading) return;
     if (!user) { navigate("/login"); return; }
 
+    setName(user.name);
     apiGetProfile(user.id)
       .then((p) => {
         setProfile(p);
+        setName(p.user.name || user.name);
         setDescription(p.description);
         setContacts(p.contacts);
         setGalleryItems(
@@ -44,13 +47,20 @@ function Cabinet_edit() {
         );
       })
       .finally(() => setLoadingProfile(false));
-  }, [user, authLoading, navigate]);
+  }, [user?.id, authLoading, navigate]);
 
   const handleSave = async () => {
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setSaveError("Юзернейм должен быть не короче 2 символов");
+      return;
+    }
+
     setSaving(true);
     setSaveError("");
     try {
-      await apiUpdateMyProfile(description, contacts);
+      await apiUpdateMyProfile(description, contacts, trimmedName);
+      await refreshUser();
       navigate("/cabinet");
     } catch (err: any) {
       setSaveError(err.message || "Ошибка сохранения");
@@ -117,9 +127,19 @@ function Cabinet_edit() {
             </button>
             {saveError && <p className="text-red-500 text-xs text-center">{saveError}</p>}
           </div>
-          <div className=" flex flex-col w-full gap-1">
-            <div className="text-[32px]">{user.name}</div>
-            <div>{user.email}</div>
+          <div className=" flex flex-col w-full gap-2">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setSaveError("");
+              }}
+              maxLength={100}
+              placeholder="Юзернейм"
+              className="bg-[#1B1D24] border border-[#2A2D36] focus:border-[#9747FF] focus:outline-none rounded-xl px-4 py-2 text-[24px] text-white"
+            />
+            <div className="text-[#888]">{user.email}</div>
             <div className="border h-0"></div>
             <div className="flex"> О себе:</div>
             <textarea
