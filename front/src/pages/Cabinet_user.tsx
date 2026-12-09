@@ -16,7 +16,6 @@ function Cabinet_user() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [contacts, setContacts] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
@@ -37,7 +36,6 @@ function Cabinet_user() {
       .then((p) => {
         setProfile(p);
         setDescription(p.description);
-        setContacts(p.contacts);
       })
       .catch(() => setProfile(null))
       .finally(() => setLoadingProfile(false));
@@ -55,10 +53,10 @@ function Cabinet_user() {
     setError("");
     setSavedNotice("");
     try {
-      await apiUpdateMyProfile(description, contacts, trimmedName);
+      await apiUpdateMyProfile(description, undefined, trimmedName);
       await refreshUser();
       setProfile((prev) =>
-        prev ? { ...prev, description: description.trim(), contacts: contacts.trim() } : prev
+        prev ? { ...prev, description: description.trim() } : prev
       );
       setEditing(false);
       setSavedNotice("Профиль сохранён");
@@ -73,7 +71,6 @@ function Cabinet_user() {
     setEditing(false);
     setName(user?.name ?? "");
     setDescription(profile?.description ?? "");
-    setContacts(profile?.contacts ?? "");
     setError("");
   };
 
@@ -174,24 +171,6 @@ function Cabinet_user() {
             {error && <p className="text-red-400 text-sm">{error}</p>}
             {savedNotice && <p className="text-green-400 text-sm">{savedNotice}</p>}
           </div>
-        </div>
-
-        <div className="w-full">
-          <div className="text-[#888] mb-2">Контактная информация:</div>
-          {editing ? (
-            <textarea
-              value={contacts}
-              onChange={(e) => setContacts(e.target.value)}
-              placeholder="Контактная информация..."
-              className="w-full h-[180px] bg-[#1B1D24] border border-[#2A2D36] focus:border-[#9747FF] focus:outline-none rounded-2xl overflow-y-auto text-white placeholder:text-[#555] px-5 py-4 resize-none"
-            />
-          ) : (
-            <div className="w-full bg-[#1B1D24] border border-[#2A2D36] rounded-2xl">
-              <div className="h-[180px] w-full flex flex-col gap-3 rounded-2xl overflow-y-auto px-5 py-4 whitespace-pre-wrap text-white">
-                {profile?.contacts || "Контакты не указаны"}
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="flex w-full">
