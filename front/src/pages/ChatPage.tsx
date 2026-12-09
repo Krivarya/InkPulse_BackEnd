@@ -79,11 +79,9 @@ function ChatPage() {
     weekday: "short",
   });
 
-  const timeOptions = Array.from({ length: 25 }, (_, i) => {
-    const totalMinutes = 9 * 60 + i * 30; // 09:00 .. 21:00
-    const h = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
-    const m = String(totalMinutes % 60).padStart(2, "0");
-    return `${h}:${m}`;
+  const timeOptions = Array.from({ length: 13 }, (_, i) => {
+    const h = String(9 + i).padStart(2, "0"); // 09:00 .. 21:00
+    return `${h}:00`;
   });
 
   const hubRef = useRef<signalR.HubConnection | null>(null);

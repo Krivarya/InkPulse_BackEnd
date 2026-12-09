@@ -14,7 +14,8 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
         if (request.ClientId == masterId)
             return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Нельзя создать запись самому себе", null);
 
-        var atUtc = DateTime.SpecifyKind(request.At, DateTimeKind.Utc);
+        var rawUtc = DateTime.SpecifyKind(request.At, DateTimeKind.Utc);
+        var atUtc = new DateTime(rawUtc.Year, rawUtc.Month, rawUtc.Day, rawUtc.Hour, 0, 0, DateTimeKind.Utc);
         if (atUtc <= DateTime.UtcNow)
             return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Дата записи должна быть в будущем", null);
 
