@@ -19,6 +19,9 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
         if (bookingDate <= DateTime.UtcNow)
             return new BookingResult(false, StatusCodes.Status400BadRequest, "Дата записи должна быть в будущем", null);
 
+        if (bookingDate > DateTime.UtcNow.AddYears(1))
+            return new BookingResult(false, StatusCodes.Status400BadRequest, "Запись возможна не более чем на год вперёд", null);
+
         var isSlotBusy = await db.Bookings.AnyAsync(bookingRecord =>
             bookingRecord.MasterId == masterId &&
             bookingRecord.BookingDate == bookingDate &&

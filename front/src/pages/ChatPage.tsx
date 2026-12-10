@@ -59,6 +59,11 @@ function ChatPage() {
 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
+  const maxDate = new Date(todayStart);
+  maxDate.setFullYear(maxDate.getFullYear() + 1);
+  const canGoNextMonth =
+    calMonth.year < maxDate.getFullYear() ||
+    (calMonth.year === maxDate.getFullYear() && calMonth.month < maxDate.getMonth());
 
   const toDateKey = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -288,7 +293,7 @@ function ChatPage() {
                     className="self-center my-2 bg-[#1B1D24] border border-[#9747FF]/60 rounded-2xl px-5 py-3 text-center max-w-[85%]"
                   >
                     <p className="text-sm text-white/90">{msg.text}</p>
-                    {chat && (
+                    {chat && user.id === chat.clientId && (
                       <button
                         onClick={() =>
                           navigate(
@@ -384,6 +389,7 @@ function ChatPage() {
                         </span>
                         <button
                           type="button"
+                          disabled={!canGoNextMonth}
                           onClick={() =>
                             setCalMonth((m) =>
                               m.month === 11
@@ -391,7 +397,7 @@ function ChatPage() {
                                 : { year: m.year, month: m.month + 1 }
                             )
                           }
-                          className="px-2 py-0.5 text-[#9747FF] hover:text-white cursor-pointer"
+                          className="px-2 py-0.5 text-[#9747FF] hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                         >
                           &gt;
                         </button>
@@ -407,7 +413,7 @@ function ChatPage() {
                         {calCells.map((d, idx) => {
                           if (!d) return <div key={`e-${idx}`} className="h-7" />;
                           const key = toDateKey(d);
-                          const isPast = d < todayStart;
+                          const isDisabled = d < todayStart || d > maxDate;
                           const isSelected = key === bookingDate;
                           const isBusy = busyDates.has(key);
 
@@ -415,12 +421,12 @@ function ChatPage() {
                             <button
                               key={key}
                               type="button"
-                              disabled={isPast}
+                              disabled={isDisabled}
                               onClick={() => {
                                 setBookingDate(key);
                                 setShowCalendar(false);
                               }}
-                              className={`h-7 rounded-lg flex flex-col items-center justify-center transition-colors ${isPast
+                              className={`h-7 rounded-lg flex flex-col items-center justify-center transition-colors ${isDisabled
                                   ? "text-[#444] cursor-not-allowed"
                                   : isSelected
                                     ? "bg-[#9747FF] text-white font-bold cursor-pointer"

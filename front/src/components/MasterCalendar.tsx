@@ -26,6 +26,12 @@ export function MasterCalendar({ busySlots, isOwner, onBookDate }: MasterCalenda
     return d;
   }, []);
 
+  const maxDate = useMemo(() => {
+    const d = new Date(today);
+    d.setFullYear(d.getFullYear() + 1);
+    return d;
+  }, [today]);
+
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -62,7 +68,12 @@ export function MasterCalendar({ busySlots, isOwner, onBookDate }: MasterCalenda
     }
   };
 
+  const canGoNext =
+    viewYear < maxDate.getFullYear() ||
+    (viewYear === maxDate.getFullYear() && viewMonth < maxDate.getMonth());
+
   const nextMonth = () => {
+    if (!canGoNext) return;
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
@@ -91,7 +102,8 @@ export function MasterCalendar({ busySlots, isOwner, onBookDate }: MasterCalenda
         <button
           type="button"
           onClick={nextMonth}
-          className="px-2 py-1 text-[#9747FF] hover:text-white transition-colors text-lg cursor-pointer"
+          disabled={!canGoNext}
+          className="px-2 py-1 text-[#9747FF] hover:text-white disabled:opacity-30 transition-colors text-lg cursor-pointer disabled:cursor-not-allowed"
         >
           &gt;
         </button>
@@ -110,7 +122,7 @@ export function MasterCalendar({ busySlots, isOwner, onBookDate }: MasterCalenda
           if (!date) return <div key={`empty-${idx}`} className="h-8" />;
 
           const key = toDateKey(date);
-          const isPast = date < today;
+          const isDisabled = date < today || date > maxDate;
           const isBusy = busyByDay.has(key);
           const isSelected = selectedKey === key;
           const isToday = toDateKey(today) === key;
@@ -119,10 +131,10 @@ export function MasterCalendar({ busySlots, isOwner, onBookDate }: MasterCalenda
             <button
               key={key}
               type="button"
-              disabled={isPast}
+              disabled={isDisabled}
               onClick={() => setSelectedDate(date)}
               title={isBusy ? `Занято: ${busyByDay.get(key)!.join(", ")}` : "Свободно"}
-              className={`h-8 rounded-lg flex flex-col items-center justify-center relative transition-colors ${isPast
+              className={`h-8 rounded-lg flex flex-col items-center justify-center relative transition-colors ${isDisabled
                   ? "text-[#444] cursor-not-allowed"
                   : isSelected
                     ? "bg-[#9747FF] text-white font-bold cursor-pointer"
