@@ -28,9 +28,9 @@ public class BookingCompletedConsumer(
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
-                await channel.ExchangeDeclareAsync("inkpulse.events", ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync("communities.booking_completed", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-                await channel.QueueBindAsync("communities.booking_completed", "inkpulse.events", string.Empty, cancellationToken: stoppingToken);
+                await channel.ExchangeDeclareAsync("booking.completed", ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
+                await channel.QueueDeclareAsync("communities.booking.completed", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+                await channel.QueueBindAsync("communities.booking.completed", "booking.completed", string.Empty, cancellationToken: stoppingToken);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.ReceivedAsync += async (_, deliveryArgs) =>
@@ -55,7 +55,7 @@ public class BookingCompletedConsumer(
                     }
                 };
 
-                await channel.BasicConsumeAsync("communities.booking_completed", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
+                await channel.BasicConsumeAsync("communities.booking.completed", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
                 await Task.Delay(Timeout.Infinite, stoppingToken);
             }
             catch (OperationCanceledException)

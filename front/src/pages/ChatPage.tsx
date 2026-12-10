@@ -325,8 +325,8 @@ function ChatPage() {
                 <div
                   key={msg.id}
                   className={`max-w-[75%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed break-words ${isOwn
-                      ? "self-end bg-[#22242E] text-white"
-                      : "self-start bg-[#553D79] text-white"
+                    ? "self-end bg-[#22242E] text-white"
+                    : "self-start bg-[#553D79] text-white"
                     }`}
                 >
                   <div>{msg.text}</div>
@@ -427,12 +427,12 @@ function ChatPage() {
                                 setShowCalendar(false);
                               }}
                               className={`h-7 rounded-lg flex flex-col items-center justify-center transition-colors ${isDisabled
-                                  ? "text-[#444] cursor-not-allowed"
-                                  : isSelected
-                                    ? "bg-[#9747FF] text-white font-bold cursor-pointer"
-                                    : isBusy
-                                      ? "bg-[#553D79]/50 text-white hover:bg-[#553D79] cursor-pointer"
-                                      : "text-white hover:bg-[#2A2D36] cursor-pointer"
+                                ? "text-[#444] cursor-not-allowed"
+                                : isSelected
+                                  ? "bg-[#9747FF] text-white font-bold cursor-pointer"
+                                  : isBusy
+                                    ? "bg-[#553D79]/50 text-white hover:bg-[#553D79] cursor-pointer"
+                                    : "text-white hover:bg-[#2A2D36] cursor-pointer"
                                 }`}
                             >
                               <span className="leading-none">{d.getDate()}</span>

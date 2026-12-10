@@ -69,7 +69,7 @@ builder.Services.AddDbContext<ChatDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<ChatService>();
-builder.Services.AddHostedService<BookingCompletedConsumer>();
+builder.Services.AddHostedService<BookingEventsConsumer>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

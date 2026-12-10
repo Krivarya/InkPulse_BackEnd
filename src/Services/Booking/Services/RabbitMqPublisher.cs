@@ -8,10 +8,10 @@ namespace InkPulse.Booking.Services;
 public class RabbitMqPublisher(IConfiguration config)
 {
     public Task PublishBookingCompletedAsync(BookingCompletedEvent completedEvent) =>
-        PublishAsync("inkpulse.events", completedEvent);
+        PublishAsync("booking.completed", completedEvent);
 
     public Task PublishBookingCanceledAsync(BookingCanceledEvent canceledEvent) =>
-        PublishAsync("inkpulse.booking.canceled", canceledEvent);
+        PublishAsync("booking.canceled", canceledEvent);
 
     private async Task PublishAsync<T>(string exchange, T payload)
     {
