@@ -49,6 +49,6 @@ public record BookingCanceledEvent(
     int ClientId,
     int CanceledByUserId,
     bool CanceledByMaster,
-    DateTime At,
+    DateTime BookingDate,
     DateTime CanceledAt
 );

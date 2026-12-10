@@ -131,7 +131,7 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
             return;
 
         var canceledByText = canceledEvent.CanceledByMaster ? "мастером" : "клиентом";
-        var formattedDate = canceledEvent.At.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        var formattedDate = canceledEvent.BookingDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
         var message = new Message
         {

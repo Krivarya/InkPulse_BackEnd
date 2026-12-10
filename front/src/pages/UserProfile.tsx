@@ -316,13 +316,13 @@ function UserProfile() {
       (b) =>
         b.masterId === userId &&
         b.clientId === currentUser.id &&
-        b.status === 1 &&
-        !reviews.some((r) => r.bookingId === b.id)
+        b.bookingStatus === 1 &&
+        !reviews.some((r) => r.bookingId === b.bookingId)
     )
     : [];
   const requestedBookingId = Number(searchParams.get("bookingId"));
   const eligibleBooking =
-    completedForMaster.find((b) => b.id === requestedBookingId) ?? completedForMaster[0];
+    completedForMaster.find((b) => b.bookingId === requestedBookingId) ?? completedForMaster[0];
   const canLeaveReview = Boolean(currentUser && !isOwner && eligibleBooking);
 
   return (
@@ -430,7 +430,7 @@ function UserProfile() {
           {canLeaveReview && eligibleBooking && (
             <ReviewForm
               targetUserId={userId}
-              bookingId={eligibleBooking.id}
+              bookingId={eligibleBooking.bookingId}
               onCreated={(r) => setReviews((prev) => [r, ...prev])}
             />
           )}

@@ -60,12 +60,12 @@ function Bookings() {
     load();
   }, [user, authLoading, navigate]);
 
-  const handleComplete = async (id: number) => {
-    setBusyId(id);
+  const handleComplete = async (bookingId: number) => {
+    setBusyId(bookingId);
     setError("");
     try {
-      const updated = await apiCompleteBooking(id);
-      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      const updated = await apiCompleteBooking(bookingId);
+      setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)));
     } catch (err: any) {
       setError(err.message || "Не удалось завершить запись");
     } finally {
@@ -73,13 +73,13 @@ function Bookings() {
     }
   };
 
-  const handleCancel = async (id: number) => {
+  const handleCancel = async (bookingId: number) => {
     if (!confirm("Отменить эту запись?")) return;
-    setBusyId(id);
+    setBusyId(bookingId);
     setError("");
     try {
-      const updated = await apiCancelBooking(id);
-      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      const updated = await apiCancelBooking(bookingId);
+      setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)));
     } catch (err: any) {
       setError(err.message || "Не удалось отменить запись");
     } finally {
@@ -93,8 +93,8 @@ function Bookings() {
 
   if (!user) return null;
 
-  const activeBookings = bookings.filter((b) => b.status === 0);
-  const historyBookings = bookings.filter((b) => b.status !== 0);
+  const activeBookings = bookings.filter((b) => b.bookingStatus === 0);
+  const historyBookings = bookings.filter((b) => b.bookingStatus !== 0);
 
   return (
     <div className="relative py-[70px] flex items-center justify-center px-6">
@@ -137,7 +137,7 @@ function Bookings() {
                 const isMaster = b.masterId === user.id;
                 const partnerId = isMaster ? b.clientId : b.masterId;
                 const partnerName = profiles[partnerId]?.user.name ?? `user_${partnerId}`;
-                const formattedAt = new Date(b.at).toLocaleString("ru-RU", {
+                const formattedAt = new Date(b.bookingDate).toLocaleString("ru-RU", {
                   day: "2-digit",
                   month: "2-digit",
                   year: "numeric",
@@ -146,7 +146,7 @@ function Bookings() {
                 });
 
                 return (
-                  <div key={b.id} className="flex flex-col gap-2">
+                  <div key={b.bookingId} className="flex flex-col gap-2">
                     <div className="flex items-stretch gap-2">
                       <div className="flex-1 bg-[#553D79] rounded-2xl px-6 py-5 flex flex-col gap-2 text-white">
                         <div className="flex gap-4 text-[18px]">
@@ -155,7 +155,7 @@ function Bookings() {
                         </div>
                         <div className="flex gap-4 text-[18px]">
                           <span className="font-semibold w-[110px] shrink-0">Детали:</span>
-                          <span className="opacity-90">{b.description}</span>
+                          <span className="opacity-90">{b.bookingDescription}</span>
                         </div>
                         <div className="flex gap-4 text-[15px] pt-1 opacity-75">
                           <button
@@ -182,8 +182,8 @@ function Bookings() {
                     <div className="flex justify-end gap-2 pr-7">
                       <button
                         type="button"
-                        disabled={busyId === b.id}
-                        onClick={() => handleCancel(b.id)}
+                        disabled={busyId === b.bookingId}
+                        onClick={() => handleCancel(b.bookingId)}
                         className="w-9 h-9 rounded-full border border-red-400 text-red-400 hover:bg-red-500/20 flex items-center justify-center text-sm transition-colors disabled:opacity-50 cursor-pointer"
                         title="Отменить запись"
                       >
@@ -192,12 +192,12 @@ function Bookings() {
                       {isMaster && (
                         <button
                           type="button"
-                          disabled={busyId === b.id}
-                          onClick={() => handleComplete(b.id)}
+                          disabled={busyId === b.bookingId}
+                          onClick={() => handleComplete(b.bookingId)}
                           className="w-9 h-9 rounded-full bg-[#553D79] hover:bg-[#9747FF] text-white flex items-center justify-center text-sm transition-colors disabled:opacity-50 cursor-pointer"
                           title="Завершить запись"
                         >
-                          {busyId === b.id ? <Spinner size={14} /> : "✓"}
+                          {busyId === b.bookingId ? <Spinner size={14} /> : "✓"}
                         </button>
                       )}
                     </div>
@@ -215,18 +215,18 @@ function Bookings() {
                 const isMaster = b.masterId === user.id;
                 const partnerId = isMaster ? b.clientId : b.masterId;
                 const partnerName = profiles[partnerId]?.user.name ?? `user_${partnerId}`;
-                const formattedAt = new Date(b.at).toLocaleString("ru-RU", {
+                const formattedAt = new Date(b.bookingDate).toLocaleString("ru-RU", {
                   day: "2-digit",
                   month: "2-digit",
                   year: "numeric",
                   hour: "2-digit",
                   minute: "2-digit",
                 });
-                const isCompleted = b.status === 1;
+                const isCompleted = b.bookingStatus === 1;
 
                 return (
                   <div
-                    key={b.id}
+                    key={b.bookingId}
                     className="bg-[#1B1D24] border border-[#2A2D36] rounded-2xl px-5 py-4 flex items-center justify-between gap-4"
                   >
                     <div className="min-w-0">
@@ -249,13 +249,13 @@ function Bookings() {
                           @{partnerName}
                         </button>
                       </div>
-                      <p className="text-sm text-[#aaa] mt-1 truncate">{b.description}</p>
+                      <p className="text-sm text-[#aaa] mt-1 truncate">{b.bookingDescription}</p>
                     </div>
 
                     {!isMaster && isCompleted && (
                       <button
                         type="button"
-                        onClick={() => navigate(`/profile/${b.masterId}?bookingId=${b.id}`)}
+                        onClick={() => navigate(`/profile/${b.masterId}?bookingId=${b.bookingId}`)}
                         className="text-sm text-[#9747FF] hover:text-white border border-[#9747FF] rounded-xl px-3 py-1.5 shrink-0 transition-colors cursor-pointer"
                       >
                         Оставить отзыв

@@ -99,13 +99,13 @@ export interface ChatDto {
 }
 
 export interface BookingDto {
-  id: number;
+  bookingId: number;
   masterId: number;
   clientId: number;
   chatId: number;
-  status: number; // 0 = Scheduled, 1 = Completed, 2 = Canceled
-  at: string;
-  description: string;
+  bookingStatus: number; // 0 = Scheduled, 1 = Completed, 2 = Canceled
+  bookingDate: string;
+  bookingDescription: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -532,12 +532,12 @@ export async function apiSendChatMessage(chatId: number, text: string): Promise<
 export async function apiCreateBooking(
   chatId: number,
   clientId: number,
-  at: string,
-  description: string
+  bookingDate: string,
+  bookingDescription: string
 ): Promise<BookingDto> {
   return request("/booking", {
     method: "POST",
-    body: JSON.stringify({ chatId, clientId, at, description }),
+    body: JSON.stringify({ chatId, clientId, bookingDate, bookingDescription }),
   }, true);
 }
 
