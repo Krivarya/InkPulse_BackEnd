@@ -69,14 +69,14 @@ function DesignerCard({
       </div>
 
       <div className="col-span-4 flex flex-col gap-4">
-        <div className="w-full aspect-[16/10] rounded-xl overflow-hidden bg-[#1B1D24]">
+        <div className="w-full h-[202px] rounded-xl overflow-hidden bg-[#1B1D24] shrink-0">
           {img1 ? (
             <img src={img1} alt="работа" className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center opacity-30 text-sm">нет фото</div>
           )}
         </div>
-        <div className="w-full aspect-[16/10] rounded-xl overflow-hidden bg-[#1B1D24]">
+        <div className="w-full h-[202px] rounded-xl overflow-hidden bg-[#1B1D24] shrink-0">
           {img2 ? (
             <img src={img2} alt="работа" className="w-full h-full object-cover" />
           ) : (
@@ -85,7 +85,7 @@ function DesignerCard({
         </div>
       </div>
 
-      <div className="col-span-4 lg:col-span-5 rounded-xl overflow-hidden bg-[#1B1D24] min-h-[340px]">
+      <div className="col-span-4 lg:col-span-5 rounded-xl overflow-hidden bg-[#1B1D24] h-[420px]">
         {imgMain ? (
           <img src={imgMain} alt="работа" className="w-full h-full object-cover" />
         ) : (
