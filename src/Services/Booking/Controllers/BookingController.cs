@@ -14,14 +14,15 @@ public class BookingController(BookingService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<BookingResponse>> Create([FromBody] CreateBookingRequest request)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
         var role = User.FindFirstValue(ClaimTypes.Role);
         if (role == "User")
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Создавать запись может только мастер или дизайнер" });
-        var masterId = userId;
-        var result = await service.CreateAsync(masterId, request);
+
+        var result = await service.CreateAsync(userId.Value, request);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
@@ -32,10 +33,11 @@ public class BookingController(BookingService service) : ControllerBase
     [HttpGet("my")]
     public async Task<ActionResult<IReadOnlyList<BookingResponse>>> GetMy()
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        return Ok(await service.GetMyAsync(userId));
+        return Ok(await service.GetMyAsync(userId.Value));
     }
 
     [HttpGet("master/{masterId:int}/busy")]
@@ -46,12 +48,13 @@ public class BookingController(BookingService service) : ControllerBase
 
     [Authorize]
     [HttpPost("{bookingId:int}/complete")]
-    public async Task<ActionResult<BookingResponse>> Complete(int bookingId, CancellationToken cancellationToken)
+    public async Task<ActionResult<BookingResponse>> Complete(int bookingId)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.CompleteAsync(bookingId, userId, cancellationToken);
+        var result = await service.CompleteAsync(bookingId, userId.Value);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
@@ -60,21 +63,22 @@ public class BookingController(BookingService service) : ControllerBase
 
     [Authorize]
     [HttpPost("{bookingId:int}/cancel")]
-    public async Task<ActionResult<BookingResponse>> Cancel(int bookingId, CancellationToken cancellationToken)
+    public async Task<ActionResult<BookingResponse>> Cancel(int bookingId)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.CancelAsync(bookingId, userId, cancellationToken);
+        var result = await service.CancelAsync(bookingId, userId.Value);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return Ok(result.Data);
     }
 
-    private bool TryGetUserId(out int userId)
+    private int? GetUserId()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(userIdClaim, out userId);
+        return int.TryParse(userIdClaim, out var userId) ? userId : null;
     }
 }

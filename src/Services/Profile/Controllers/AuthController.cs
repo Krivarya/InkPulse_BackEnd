@@ -66,15 +66,21 @@ public class AuthController(AuthService service) : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> Me()
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdClaim, out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var user = await service.GetByIdAsync(userId);
+        var user = await service.GetByIdAsync(userId.Value);
         if (user is null)
             return Unauthorized(new { message = "Пользователь не найден" });
 
         return Ok(user);
+    }
+
+    private int? GetUserId()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out var userId) ? userId : null;
     }
 
     private void SetRefreshCookie(string refreshToken)

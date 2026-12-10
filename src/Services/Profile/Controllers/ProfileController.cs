@@ -34,10 +34,11 @@ public class ProfileController(ProfileService service) : ControllerBase
     [HttpPut("me")]
     public async Task<ActionResult<MasterProfileResponse>> UpdateMyProfile([FromBody] UpdateProfileRequest request)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.UpdateMyProfileAsync(userId, request);
+        var result = await service.UpdateMyProfileAsync(userId.Value, request);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
@@ -46,12 +47,13 @@ public class ProfileController(ProfileService service) : ControllerBase
 
     [Authorize]
     [HttpPut("me/avatar")]
-    public async Task<IActionResult> UploadAvatar(IFormFile file, CancellationToken cancellationToken)
+    public async Task<IActionResult> UploadAvatar(IFormFile file)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.UploadAvatarAsync(userId, file, cancellationToken);
+        var result = await service.UploadAvatarAsync(userId.Value, file);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
@@ -62,13 +64,13 @@ public class ProfileController(ProfileService service) : ControllerBase
     [HttpPost("me/images")]
     public async Task<ActionResult<PortfolioWorkResponse>> AddPortfolioWork(
         IFormFile file,
-        [FromQuery] int sortOrder = 0,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int sortOrder = 0)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.AddPortfolioWorkAsync(userId, file, sortOrder, cancellationToken);
+        var result = await service.AddPortfolioWorkAsync(userId.Value, file, sortOrder);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
@@ -77,21 +79,22 @@ public class ProfileController(ProfileService service) : ControllerBase
 
     [Authorize]
     [HttpDelete("me/images/{imageId:int}")]
-    public async Task<IActionResult> DeletePortfolioWork(int imageId, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeletePortfolioWork(int imageId)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.DeletePortfolioWorkAsync(userId, imageId, cancellationToken);
+        var result = await service.DeletePortfolioWorkAsync(userId.Value, imageId);
         if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return NoContent();
     }
 
-    private bool TryGetUserId(out int userId)
+    private int? GetUserId()
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(userIdClaim, out userId);
+        return int.TryParse(userIdClaim, out var userId) ? userId : null;
     }
 }

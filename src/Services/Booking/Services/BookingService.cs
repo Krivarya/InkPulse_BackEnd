@@ -48,7 +48,6 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
     public async Task<IReadOnlyList<BookingResponse>> GetMyAsync(int userId)
     {
         var bookings = await db.Bookings
-            .AsNoTracking()
             .Where(bookingRecord => bookingRecord.MasterId == userId || bookingRecord.ClientId == userId)
             .OrderByDescending(bookingRecord => bookingRecord.BookingDate)
             .ToListAsync();
@@ -60,7 +59,6 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
     {
         var today = DateTime.UtcNow.Date;
         return await db.Bookings
-            .AsNoTracking()
             .Where(bookingRecord =>
                 bookingRecord.MasterId == masterId &&
                 bookingRecord.BookingStatus == BookingStatus.Scheduled &&
@@ -70,9 +68,9 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
             .ToListAsync();
     }
 
-    public async Task<BookingResult> CompleteAsync(int bookingId, int masterId, CancellationToken cancellationToken)
+    public async Task<BookingResult> CompleteAsync(int bookingId, int masterId)
     {
-        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId, cancellationToken);
+        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId);
         if (booking is null)
             return new BookingResult(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
 
@@ -84,7 +82,7 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
 
         booking.BookingStatus = BookingStatus.Completed;
         booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
         var completedEvent = new BookingCompletedEvent(
             Guid.NewGuid(),
@@ -94,14 +92,14 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
             booking.ClientId,
             booking.UpdatedAt);
 
-        await rabbitMq.PublishBookingCompletedAsync(completedEvent, cancellationToken);
+        await rabbitMq.PublishBookingCompletedAsync(completedEvent);
 
         return new BookingResult(true, StatusCodes.Status200OK, null, ToDto(booking));
     }
 
-    public async Task<BookingResult> CancelAsync(int bookingId, int userId, CancellationToken cancellationToken)
+    public async Task<BookingResult> CancelAsync(int bookingId, int userId)
     {
-        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId, cancellationToken);
+        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId);
         if (booking is null)
             return new BookingResult(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
 
@@ -113,7 +111,7 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
 
         booking.BookingStatus = BookingStatus.Canceled;
         booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
         var canceledEvent = new BookingCanceledEvent(
             Guid.NewGuid(),
@@ -126,7 +124,7 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
             booking.BookingDate,
             booking.UpdatedAt);
 
-        await rabbitMq.PublishBookingCanceledAsync(canceledEvent, cancellationToken);
+        await rabbitMq.PublishBookingCanceledAsync(canceledEvent);
 
         return new BookingResult(true, StatusCodes.Status200OK, null, ToDto(booking));
     }

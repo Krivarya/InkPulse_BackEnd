@@ -11,9 +11,6 @@ public class BookingCompletedConsumer(
     IConfiguration config,
     ILogger<BookingCompletedConsumer> logger) : BackgroundService
 {
-    private const string ExchangeName = "inkpulse.events";
-    private const string QueueName = "communities.booking_completed";
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -31,9 +28,9 @@ public class BookingCompletedConsumer(
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
-                await channel.ExchangeDeclareAsync(ExchangeName, ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync(QueueName, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-                await channel.QueueBindAsync(QueueName, ExchangeName, string.Empty, cancellationToken: stoppingToken);
+                await channel.ExchangeDeclareAsync("inkpulse.events", ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
+                await channel.QueueDeclareAsync("communities.booking_completed", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+                await channel.QueueBindAsync("communities.booking_completed", "inkpulse.events", string.Empty, cancellationToken: stoppingToken);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.ReceivedAsync += async (_, deliveryArgs) =>
@@ -46,7 +43,7 @@ public class BookingCompletedConsumer(
                         {
                             using var scope = scopeFactory.CreateScope();
                             var communitiesService = scope.ServiceProvider.GetRequiredService<CommunitiesService>();
-                            await communitiesService.SaveCompletedBookingAsync(completedEvent, stoppingToken);
+                            await communitiesService.SaveCompletedBookingAsync(completedEvent);
                         }
 
                         await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
@@ -58,7 +55,7 @@ public class BookingCompletedConsumer(
                     }
                 };
 
-                await channel.BasicConsumeAsync(QueueName, autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
+                await channel.BasicConsumeAsync("communities.booking_completed", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
                 await Task.Delay(Timeout.Infinite, stoppingToken);
             }
             catch (OperationCanceledException)

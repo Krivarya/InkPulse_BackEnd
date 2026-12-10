@@ -21,7 +21,6 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         var query = db.Users
-            .AsNoTracking()
             .Include(userRecord => userRecord.Profile)
             .Where(userRecord => accountType.HasValue
                 ? userRecord.AccountType == accountType.Value
@@ -56,7 +55,6 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
     public async Task<MasterProfileResponse?> GetProfileAsync(int userId)
     {
         var user = await db.Users
-            .AsNoTracking()
             .Include(userRecord => userRecord.Profile)
             .ThenInclude(profileRecord => profileRecord!.Works)
             .FirstOrDefaultAsync(userRecord => userRecord.Id == userId);
@@ -112,8 +110,7 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
 
     public async Task<ProfileResult<string>> UploadAvatarAsync(
         int userId,
-        IFormFile file,
-        CancellationToken cancellationToken)
+        IFormFile file)
     {
         if (file.Length == 0 || file.Length > MaxAvatarBytes)
             return new ProfileResult<string>(false, StatusCodes.Status400BadRequest, "Размер файла должен быть от 1 байта до 5 МБ", null);
@@ -123,7 +120,7 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
 
         var user = await db.Users
             .Include(userRecord => userRecord.Profile)
-            .FirstOrDefaultAsync(userRecord => userRecord.Id == userId, cancellationToken);
+            .FirstOrDefaultAsync(userRecord => userRecord.Id == userId);
 
         if (user is null)
             return new ProfileResult<string>(false, StatusCodes.Status404NotFound, "Пользователь не найден", null);
@@ -137,14 +134,14 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
         var oldAvatarKey = user.Profile.AvatarKey;
 
         await using var stream = file.OpenReadStream();
-        var newAvatarKey = await silo.UploadAsync(stream, file.ContentType, $"avatars/{userId}", file.FileName, cancellationToken);
+        var newAvatarKey = await silo.UploadAsync(stream, file.ContentType, $"avatars/{userId}", file.FileName);
 
         user.Profile.AvatarKey = newAvatarKey;
         user.Profile.AvatarMimeType = file.ContentType;
         user.Profile.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
-        await silo.DeleteAsync(oldAvatarKey, cancellationToken);
+        await silo.DeleteAsync(oldAvatarKey);
 
         return new ProfileResult<string>(true, StatusCodes.Status200OK, null, silo.GetPublicUrl(newAvatarKey)!);
     }
@@ -152,8 +149,7 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
     public async Task<ProfileResult<PortfolioWorkResponse>> AddPortfolioWorkAsync(
         int userId,
         IFormFile file,
-        int sortOrder,
-        CancellationToken cancellationToken)
+        int sortOrder)
     {
         if (file.Length == 0 || file.Length > MaxWorkBytes)
             return new ProfileResult<PortfolioWorkResponse>(false, StatusCodes.Status400BadRequest, "Размер файла должен быть от 1 байта до 10 МБ", null);
@@ -161,16 +157,16 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
         if (!SiloStorageService.IsAllowedImage(file.ContentType))
             return new ProfileResult<PortfolioWorkResponse>(false, StatusCodes.Status400BadRequest, "Допустимы только изображения (jpeg, png, webp, gif)", null);
 
-        var profile = await db.Profiles.FirstOrDefaultAsync(profileRecord => profileRecord.UserId == userId, cancellationToken);
+        var profile = await db.Profiles.FirstOrDefaultAsync(profileRecord => profileRecord.UserId == userId);
         if (profile is null)
         {
             profile = new UserProfile { UserId = userId };
             db.Profiles.Add(profile);
-            await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync();
         }
 
         await using var stream = file.OpenReadStream();
-        var imageKey = await silo.UploadAsync(stream, file.ContentType, $"portfolio/{userId}", file.FileName, cancellationToken);
+        var imageKey = await silo.UploadAsync(stream, file.ContentType, $"portfolio/{userId}", file.FileName);
 
         var work = new PortfolioWork
         {
@@ -183,7 +179,7 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
 
         db.PortfolioWorks.Add(work);
         profile.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
         var workResponse = new PortfolioWorkResponse(work.Id, silo.GetPublicUrl(work.ImageKey)!, work.SortOrder, work.CreatedAt);
         return new ProfileResult<PortfolioWorkResponse>(true, StatusCodes.Status201Created, null, workResponse);
@@ -191,21 +187,20 @@ public class ProfileService(ProfileDbContext db, SiloStorageService silo)
 
     public async Task<ProfileResult<bool>> DeletePortfolioWorkAsync(
         int userId,
-        int workId,
-        CancellationToken cancellationToken)
+        int workId)
     {
         var work = await db.PortfolioWorks
             .Include(workRecord => workRecord.UserProfile)
-            .FirstOrDefaultAsync(workRecord => workRecord.Id == workId && workRecord.UserProfile.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(workRecord => workRecord.Id == workId && workRecord.UserProfile.UserId == userId);
 
         if (work is null)
             return new ProfileResult<bool>(false, StatusCodes.Status404NotFound, "Работа не найдена", false);
 
         db.PortfolioWorks.Remove(work);
         work.UserProfile.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
-        await silo.DeleteAsync(work.ImageKey, cancellationToken);
+        await silo.DeleteAsync(work.ImageKey);
         return new ProfileResult<bool>(true, StatusCodes.Status204NoContent, null, true);
     }
 

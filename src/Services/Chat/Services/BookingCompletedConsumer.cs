@@ -11,11 +11,6 @@ public class BookingCompletedConsumer(
     IConfiguration config,
     ILogger<BookingCompletedConsumer> logger) : BackgroundService
 {
-    private const string CompletedExchange = "inkpulse.events";
-    private const string CompletedQueue = "chat.booking_completed";
-    private const string CanceledExchange = "inkpulse.booking.canceled";
-    private const string CanceledQueue = "chat.booking_canceled";
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -33,13 +28,13 @@ public class BookingCompletedConsumer(
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
-                await channel.ExchangeDeclareAsync(CompletedExchange, ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync(CompletedQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-                await channel.QueueBindAsync(CompletedQueue, CompletedExchange, string.Empty, cancellationToken: stoppingToken);
+                await channel.ExchangeDeclareAsync("inkpulse.events", ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
+                await channel.QueueDeclareAsync("chat.booking_completed", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+                await channel.QueueBindAsync("chat.booking_completed", "inkpulse.events", string.Empty, cancellationToken: stoppingToken);
 
-                await channel.ExchangeDeclareAsync(CanceledExchange, ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync(CanceledQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
-                await channel.QueueBindAsync(CanceledQueue, CanceledExchange, string.Empty, cancellationToken: stoppingToken);
+                await channel.ExchangeDeclareAsync("inkpulse.booking.canceled", ExchangeType.Fanout, durable: true, cancellationToken: stoppingToken);
+                await channel.QueueDeclareAsync("chat.booking_canceled", durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+                await channel.QueueBindAsync("chat.booking_canceled", "inkpulse.booking.canceled", string.Empty, cancellationToken: stoppingToken);
 
                 var completedConsumer = new AsyncEventingBasicConsumer(channel);
                 completedConsumer.ReceivedAsync += async (_, deliveryArgs) =>
@@ -52,7 +47,7 @@ public class BookingCompletedConsumer(
                         {
                             using var scope = scopeFactory.CreateScope();
                             var chatService = scope.ServiceProvider.GetRequiredService<ChatService>();
-                            await chatService.AddReviewAvailableMessageAsync(completedEvent, stoppingToken);
+                            await chatService.AddReviewAvailableMessageAsync(completedEvent);
                         }
 
                         await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
@@ -63,6 +58,7 @@ public class BookingCompletedConsumer(
                         await channel.BasicNackAsync(deliveryArgs.DeliveryTag, multiple: false, requeue: true, stoppingToken);
                     }
                 };
+                await channel.BasicConsumeAsync("chat.booking_completed", autoAck: false, consumer: completedConsumer, cancellationToken: stoppingToken);
 
                 var canceledConsumer = new AsyncEventingBasicConsumer(channel);
                 canceledConsumer.ReceivedAsync += async (_, deliveryArgs) =>
@@ -75,7 +71,7 @@ public class BookingCompletedConsumer(
                         {
                             using var scope = scopeFactory.CreateScope();
                             var chatService = scope.ServiceProvider.GetRequiredService<ChatService>();
-                            await chatService.AddBookingCanceledMessageAsync(canceledEvent, stoppingToken);
+                            await chatService.AddBookingCanceledMessageAsync(canceledEvent);
                         }
 
                         await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
@@ -86,9 +82,8 @@ public class BookingCompletedConsumer(
                         await channel.BasicNackAsync(deliveryArgs.DeliveryTag, multiple: false, requeue: true, stoppingToken);
                     }
                 };
+                await channel.BasicConsumeAsync("chat.booking_canceled", autoAck: false, consumer: canceledConsumer, cancellationToken: stoppingToken);
 
-                await channel.BasicConsumeAsync(CompletedQueue, autoAck: false, consumer: completedConsumer, cancellationToken: stoppingToken);
-                await channel.BasicConsumeAsync(CanceledQueue, autoAck: false, consumer: canceledConsumer, cancellationToken: stoppingToken);
                 await Task.Delay(Timeout.Infinite, stoppingToken);
             }
             catch (OperationCanceledException)

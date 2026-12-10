@@ -7,16 +7,13 @@ namespace InkPulse.Booking.Services;
 
 public class RabbitMqPublisher(IConfiguration config)
 {
-    private const string CompletedExchange = "inkpulse.events";
-    private const string CanceledExchange = "inkpulse.booking.canceled";
+    public Task PublishBookingCompletedAsync(BookingCompletedEvent completedEvent) =>
+        PublishAsync("inkpulse.events", completedEvent);
 
-    public Task PublishBookingCompletedAsync(BookingCompletedEvent evt, CancellationToken ct = default) =>
-        PublishAsync(CompletedExchange, evt, ct);
+    public Task PublishBookingCanceledAsync(BookingCanceledEvent canceledEvent) =>
+        PublishAsync("inkpulse.booking.canceled", canceledEvent);
 
-    public Task PublishBookingCanceledAsync(BookingCanceledEvent evt, CancellationToken ct = default) =>
-        PublishAsync(CanceledExchange, evt, ct);
-
-    private async Task PublishAsync<T>(string exchange, T payload, CancellationToken ct)
+    private async Task PublishAsync<T>(string exchange, T payload)
     {
         var factory = new ConnectionFactory
         {
@@ -26,24 +23,22 @@ public class RabbitMqPublisher(IConfiguration config)
             Password = config["RABBITMQ_PASSWORD"] ?? "inkpulse_dev_password"
         };
 
-        await using var connection = await factory.CreateConnectionAsync(ct);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
+        await using var connection = await factory.CreateConnectionAsync();
+        await using var channel = await connection.CreateChannelAsync();
 
         await channel.ExchangeDeclareAsync(
             exchange: exchange,
             type: ExchangeType.Fanout,
-            durable: true,
-            cancellationToken: ct);
+            durable: true);
 
         var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload));
-        var props = new BasicProperties { Persistent = true };
+        var properties = new BasicProperties { Persistent = true };
 
         await channel.BasicPublishAsync(
             exchange: exchange,
             routingKey: string.Empty,
             mandatory: false,
-            basicProperties: props,
-            body: body,
-            cancellationToken: ct);
+            basicProperties: properties,
+            body: body);
     }
 }

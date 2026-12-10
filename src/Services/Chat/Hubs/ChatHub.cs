@@ -7,16 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InkPulse.Chat.Hubs;
 
-[Authorize]
 public class ChatHub(ChatDbContext db, ChatService chatService) : Hub
 {
+    [Authorize]
     public async Task JoinChat(int chatId)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             throw new HubException("Некорректный токен");
 
         var hasAccess = await db.Chats.AnyAsync(chatRecord =>
-            chatRecord.Id == chatId && (chatRecord.MasterId == userId || chatRecord.ClientId == userId));
+            chatRecord.Id == chatId && (chatRecord.MasterId == userId.Value || chatRecord.ClientId == userId.Value));
 
         if (!hasAccess)
             throw new HubException("Нет доступа к этому чату");
@@ -24,19 +25,21 @@ public class ChatHub(ChatDbContext db, ChatService chatService) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, ChatService.GroupName(chatId));
     }
 
+    [Authorize]
     public async Task SendMessage(int chatId, string text)
     {
-        if (!TryGetUserId(out var userId))
+        var userId = GetUserId();
+        if (userId is null)
             throw new HubException("Некорректный токен");
 
-        var result = await chatService.SendMessageAsync(chatId, userId, text);
+        var result = await chatService.SendMessageAsync(chatId, userId.Value, text);
         if (!result.Ok)
             throw new HubException(result.Error ?? "Ошибка отправки сообщения");
     }
 
-    private bool TryGetUserId(out int userId)
+    private int? GetUserId()
     {
         var userIdClaim = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(userIdClaim, out userId);
+        return int.TryParse(userIdClaim, out var userId) ? userId : null;
     }
 }

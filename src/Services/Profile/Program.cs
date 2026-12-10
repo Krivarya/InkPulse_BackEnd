@@ -93,7 +93,6 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ProfileDbContext>();
-    _ = db.Model;
     await db.Database.CanConnectAsync();
 }
 

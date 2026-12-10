@@ -40,7 +40,6 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
     public async Task<IReadOnlyList<ChatResponse>> GetMyChatsAsync(int userId)
     {
         var chats = await db.Chats
-            .AsNoTracking()
             .Include(chatRecord => chatRecord.Messages.OrderByDescending(messageRecord => messageRecord.CreatedAt).Take(1))
             .Where(chatRecord => chatRecord.MasterId == userId || chatRecord.ClientId == userId)
             .OrderByDescending(chatRecord => chatRecord.CreatedAt)
@@ -51,7 +50,7 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
 
     public async Task<ChatResult<IReadOnlyList<MessageResponse>>> GetMessagesAsync(int chatId, int userId)
     {
-        var chat = await db.Chats.AsNoTracking().FirstOrDefaultAsync(chatRecord => chatRecord.Id == chatId);
+        var chat = await db.Chats.FirstOrDefaultAsync(chatRecord => chatRecord.Id == chatId);
         if (chat is null)
             return new ChatResult<IReadOnlyList<MessageResponse>>(false, StatusCodes.Status404NotFound, "Чат не найден", null);
 
@@ -59,7 +58,6 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
             return new ChatResult<IReadOnlyList<MessageResponse>>(false, StatusCodes.Status403Forbidden, "Нет доступа к этому чату", null);
 
         var messages = await db.Messages
-            .AsNoTracking()
             .Where(messageRecord => messageRecord.ChatId == chatId)
             .OrderBy(messageRecord => messageRecord.CreatedAt)
             .ToListAsync();
@@ -102,9 +100,9 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
         return new ChatResult<MessageResponse>(true, StatusCodes.Status201Created, null, messageResponse);
     }
 
-    public async Task AddReviewAvailableMessageAsync(BookingCompletedEvent completedEvent, CancellationToken cancellationToken)
+    public async Task AddReviewAvailableMessageAsync(BookingCompletedEvent completedEvent)
     {
-        var chatExists = await db.Chats.AnyAsync(chatRecord => chatRecord.Id == completedEvent.ChatId, cancellationToken);
+        var chatExists = await db.Chats.AnyAsync(chatRecord => chatRecord.Id == completedEvent.ChatId);
         if (!chatExists)
             return;
 
@@ -119,14 +117,14 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
         };
 
         db.Messages.Add(message);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
-        await hub.Clients.Group(GroupName(completedEvent.ChatId)).SendAsync("NewMessage", ToMessageResponse(message), cancellationToken);
+        await hub.Clients.Group(GroupName(completedEvent.ChatId)).SendAsync("NewMessage", ToMessageResponse(message));
     }
 
-    public async Task AddBookingCanceledMessageAsync(BookingCanceledEvent canceledEvent, CancellationToken cancellationToken)
+    public async Task AddBookingCanceledMessageAsync(BookingCanceledEvent canceledEvent)
     {
-        var chatExists = await db.Chats.AnyAsync(chatRecord => chatRecord.Id == canceledEvent.ChatId, cancellationToken);
+        var chatExists = await db.Chats.AnyAsync(chatRecord => chatRecord.Id == canceledEvent.ChatId);
         if (!chatExists)
             return;
 
@@ -144,9 +142,9 @@ public class ChatService(ChatDbContext db, IHubContext<ChatHub> hub)
         };
 
         db.Messages.Add(message);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
 
-        await hub.Clients.Group(GroupName(canceledEvent.ChatId)).SendAsync("NewMessage", ToMessageResponse(message), cancellationToken);
+        await hub.Clients.Group(GroupName(canceledEvent.ChatId)).SendAsync("NewMessage", ToMessageResponse(message));
     }
 
     private static ChatResponse ToChatResponse(Models.Chat chatRecord)

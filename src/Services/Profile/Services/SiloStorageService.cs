@@ -48,10 +48,9 @@ public class SiloStorageService
         Stream stream,
         string contentType,
         string folder,
-        string originalFileName,
-        CancellationToken ct = default)
+        string originalFileName)
     {
-        await EnsureBucketExistsAsync(ct);
+        await EnsureBucketExistsAsync();
 
         var ext = Path.GetExtension(originalFileName);
         if (string.IsNullOrWhiteSpace(ext))
@@ -73,26 +72,26 @@ public class SiloStorageService
             ContentType = contentType
         };
 
-        await _s3.PutObjectAsync(request, ct);
+        await _s3.PutObjectAsync(request);
         return key;
     }
 
-    public async Task DeleteAsync(string? key, CancellationToken ct = default)
+    public async Task DeleteAsync(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
             return;
 
-        await _s3.DeleteObjectAsync(_bucket, key, ct);
+        await _s3.DeleteObjectAsync(_bucket, key);
     }
 
-    private async Task EnsureBucketExistsAsync(CancellationToken ct)
+    private async Task EnsureBucketExistsAsync()
     {
         if (_bucketChecked)
             return;
 
         if (!await AmazonS3Util.DoesS3BucketExistV2Async(_s3, _bucket))
         {
-            await _s3.PutBucketAsync(new PutBucketRequest { BucketName = _bucket }, ct);
+            await _s3.PutBucketAsync(new PutBucketRequest { BucketName = _bucket });
 
             var publicReadPolicy = $$"""
                 {
@@ -112,7 +111,7 @@ public class SiloStorageService
             {
                 BucketName = _bucket,
                 Policy = publicReadPolicy
-            }, ct);
+            });
         }
 
         _bucketChecked = true;

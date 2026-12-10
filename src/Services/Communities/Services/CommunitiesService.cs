@@ -12,7 +12,6 @@ public class CommunitiesService(CommunitiesDbContext db)
     public async Task<IReadOnlyList<ReviewResponse>> GetMasterReviewsAsync(int masterId)
     {
         var reviews = await db.Reviews
-            .AsNoTracking()
             .Where(reviewRecord => reviewRecord.MasterId == masterId)
             .OrderByDescending(reviewRecord => reviewRecord.CreatedAt)
             .ToListAsync();
@@ -22,27 +21,20 @@ public class CommunitiesService(CommunitiesDbContext db)
 
     public async Task<MasterRatingResponse> GetMasterRatingAsync(int masterId)
     {
-        var ratingStats = await db.Reviews
-            .AsNoTracking()
+        var ratings = await db.Reviews
             .Where(reviewRecord => reviewRecord.MasterId == masterId)
-            .GroupBy(_ => 1)
-            .Select(group => new
-            {
-                Count = group.Count(),
-                Average = group.Average(reviewRecord => (double)reviewRecord.Rating)
-            })
-            .FirstOrDefaultAsync();
+            .Select(reviewRecord => (int)reviewRecord.Rating)
+            .ToListAsync();
 
-        if (ratingStats is null)
+        if (ratings.Count == 0)
             return new MasterRatingResponse(masterId, 0, 0);
 
-        return new MasterRatingResponse(masterId, Math.Round(ratingStats.Average, 2), ratingStats.Count);
+        return new MasterRatingResponse(masterId, Math.Round(ratings.Average(), 2), ratings.Count);
     }
 
     public async Task<CommunitiesResult<ReviewResponse>> CreateReviewAsync(int authorId, CreateReviewRequest request)
     {
         var completedBooking = await db.CompletedBookings
-            .AsNoTracking()
             .FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == request.BookingId);
 
         if (completedBooking is null)
@@ -105,11 +97,10 @@ public class CommunitiesService(CommunitiesDbContext db)
         return new CommunitiesResult<bool>(true, StatusCodes.Status204NoContent, null, true);
     }
 
-    public async Task SaveCompletedBookingAsync(BookingCompletedEvent completedEvent, CancellationToken cancellationToken)
+    public async Task SaveCompletedBookingAsync(BookingCompletedEvent completedEvent)
     {
         var alreadySaved = await db.CompletedBookings.AnyAsync(
-            bookingRecord => bookingRecord.BookingId == completedEvent.BookingId,
-            cancellationToken);
+            bookingRecord => bookingRecord.BookingId == completedEvent.BookingId);
 
         if (alreadySaved)
             return;
@@ -122,7 +113,7 @@ public class CommunitiesService(CommunitiesDbContext db)
             CompletedAt = completedEvent.CompletedAt
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync();
     }
 
     private static ReviewResponse ToReviewResponse(Review reviewRecord) =>

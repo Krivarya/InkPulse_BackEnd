@@ -93,7 +93,7 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
 
     public async Task<UserDto?> GetByIdAsync(int userId)
     {
-        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(userRecord => userRecord.Id == userId);
+        var user = await db.Users.FirstOrDefaultAsync(userRecord => userRecord.Id == userId);
         return user is null ? null : ToUserDto(user);
     }
 
