@@ -36,25 +36,25 @@ public class BookingCompletedConsumer(
                 await channel.QueueBindAsync(QueueName, ExchangeName, string.Empty, cancellationToken: stoppingToken);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
-                consumer.ReceivedAsync += async (_, ea) =>
+                consumer.ReceivedAsync += async (_, deliveryArgs) =>
                 {
                     try
                     {
-                        var json = Encoding.UTF8.GetString(ea.Body.ToArray());
-                        var evt = JsonSerializer.Deserialize<BookingCompletedEvent>(json);
-                        if (evt is not null)
+                        var json = Encoding.UTF8.GetString(deliveryArgs.Body.ToArray());
+                        var completedEvent = JsonSerializer.Deserialize<BookingCompletedEvent>(json);
+                        if (completedEvent is not null)
                         {
                             using var scope = scopeFactory.CreateScope();
                             var communitiesService = scope.ServiceProvider.GetRequiredService<CommunitiesService>();
-                            await communitiesService.SaveCompletedBookingAsync(evt, stoppingToken);
+                            await communitiesService.SaveCompletedBookingAsync(completedEvent, stoppingToken);
                         }
 
-                        await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, stoppingToken);
+                        await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
                     }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Ошибка обработки BookingCompletedEvent в Communities");
-                        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, stoppingToken);
+                        await channel.BasicNackAsync(deliveryArgs.DeliveryTag, multiple: false, requeue: true, stoppingToken);
                     }
                 };
 

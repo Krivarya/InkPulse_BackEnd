@@ -18,7 +18,7 @@ public class ChatController(ChatService service) : ControllerBase
             return Unauthorized(new { message = "Некорректный токен" });
 
         var result = await service.CreateOrGetAsync(userId, request.MasterId);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return Ok(result.Data);
@@ -40,7 +40,7 @@ public class ChatController(ChatService service) : ControllerBase
             return Unauthorized(new { message = "Некорректный токен" });
 
         var result = await service.GetMessagesAsync(chatId, userId);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return Ok(result.Data);
@@ -53,7 +53,7 @@ public class ChatController(ChatService service) : ControllerBase
             return Unauthorized(new { message = "Некорректный токен" });
 
         var result = await service.SendMessageAsync(chatId, userId, request.Text);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return StatusCode(result.StatusCode, result.Data);
@@ -61,7 +61,7 @@ public class ChatController(ChatService service) : ControllerBase
 
     private bool TryGetUserId(out int userId)
     {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(sub, out userId);
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
     }
 }

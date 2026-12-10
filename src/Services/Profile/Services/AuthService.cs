@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InkPulse.Services;
 
-public record AuthResult(bool Success, int StatusCode, string? Error, AuthResponse? Data);
+public record AuthResult(bool Ok, int StatusCode, string? Error, AuthResponse? Data);
 
 public class AuthService(ProfileDbContext db, JwtService jwt)
 {
@@ -20,8 +20,13 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
         var email = request.Email.Trim().ToLowerInvariant();
         var name = request.Name.Trim();
 
-        if (await db.Users.AnyAsync(u => u.Email == email))
+        var emailTaken = await db.Users.AnyAsync(userRecord => userRecord.Email == email);
+        if (emailTaken)
             return new AuthResult(false, StatusCodes.Status409Conflict, "Пользователь с таким email уже существует", null);
+
+        var nameTaken = await db.Users.AnyAsync(userRecord => userRecord.Name == name);
+        if (nameTaken)
+            return new AuthResult(false, StatusCodes.Status409Conflict, "Пользователь с таким именем уже существует", null);
 
         var user = new User
         {
@@ -45,7 +50,7 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
         await db.SaveChangesAsync();
 
         var accessToken = jwt.GenerateAccessToken(user);
-        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken!, ToDto(user)));
+        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken!, ToUserDto(user)));
     }
 
     public async Task<AuthResult> LoginAsync(LoginRequest request)
@@ -53,12 +58,12 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
         var login = request.Email.Trim();
         var loginLower = login.ToLowerInvariant();
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == loginLower);
+        var user = await db.Users.FirstOrDefaultAsync(userRecord => userRecord.Email == loginLower || userRecord.Name == login);
         if (user is null)
             return new AuthResult(false, StatusCodes.Status401Unauthorized, "Неверный логин или пароль", null);
 
-        var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
-        if (verification == PasswordVerificationResult.Failed)
+        var verificationResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+        if (verificationResult == PasswordVerificationResult.Failed)
             return new AuthResult(false, StatusCodes.Status401Unauthorized, "Неверный логин или пароль", null);
 
         user.RefreshToken = jwt.GenerateRefreshToken();
@@ -66,14 +71,14 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
         await db.SaveChangesAsync();
 
         var accessToken = jwt.GenerateAccessToken(user);
-        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken, ToDto(user)));
+        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken, ToUserDto(user)));
     }
 
     public async Task<AuthResult> RefreshAsync(RefreshRequest request)
     {
-        var user = await db.Users.FirstOrDefaultAsync(u =>
-            u.RefreshToken == request.RefreshToken &&
-            u.RefreshTokenExpiresAt > DateTime.UtcNow);
+        var user = await db.Users.FirstOrDefaultAsync(userRecord =>
+            userRecord.RefreshToken == request.RefreshToken &&
+            userRecord.RefreshTokenExpiresAt > DateTime.UtcNow);
 
         if (user is null)
             return new AuthResult(false, StatusCodes.Status401Unauthorized, "Недействительный или истёкший refresh token", null);
@@ -83,15 +88,15 @@ public class AuthService(ProfileDbContext db, JwtService jwt)
         await db.SaveChangesAsync();
 
         var accessToken = jwt.GenerateAccessToken(user);
-        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken, ToDto(user)));
+        return new AuthResult(true, StatusCodes.Status200OK, null, new AuthResponse(accessToken, user.RefreshToken, ToUserDto(user)));
     }
 
     public async Task<UserDto?> GetByIdAsync(int userId)
     {
-        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-        return user is null ? null : ToDto(user);
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(userRecord => userRecord.Id == userId);
+        return user is null ? null : ToUserDto(user);
     }
 
-    private static UserDto ToDto(User user) =>
-        new(user.Id, user.Name, user.Email, user.AccountType, user.CreatedAt);
+    private static UserDto ToUserDto(User userRecord) =>
+        new(userRecord.Id, userRecord.Name, userRecord.Email, userRecord.AccountType, userRecord.CreatedAt);
 }

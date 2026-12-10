@@ -5,36 +5,36 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InkPulse.Booking.Services;
 
-public record ServiceResult<T>(bool Success, int StatusCode, string? Error, T? Data);
+public record BookingResult(bool Ok, int StatusCode, string? Error, BookingResponse? Data);
 
 public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
 {
-    public async Task<ServiceResult<BookingResponse>> CreateAsync(int masterId, CreateBookingRequest request)
+    public async Task<BookingResult> CreateAsync(int masterId, CreateBookingRequest request)
     {
         if (request.ClientId == masterId)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Нельзя создать запись самому себе", null);
+            return new BookingResult(false, StatusCodes.Status400BadRequest, "Нельзя создать запись самому себе", null);
 
-        var rawUtc = DateTime.SpecifyKind(request.At, DateTimeKind.Utc);
-        var atUtc = new DateTime(rawUtc.Year, rawUtc.Month, rawUtc.Day, rawUtc.Hour, 0, 0, DateTimeKind.Utc);
-        if (atUtc <= DateTime.UtcNow)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Дата записи должна быть в будущем", null);
+        var requestedDate = DateTime.SpecifyKind(request.BookingDate, DateTimeKind.Utc);
+        var bookingDate = new DateTime(requestedDate.Year, requestedDate.Month, requestedDate.Day, requestedDate.Hour, 0, 0, DateTimeKind.Utc);
+        if (bookingDate <= DateTime.UtcNow)
+            return new BookingResult(false, StatusCodes.Status400BadRequest, "Дата записи должна быть в будущем", null);
 
-        var slotBusy = await db.Bookings.AnyAsync(b =>
-            b.MasterId == masterId &&
-            b.At == atUtc &&
-            b.Status == BookingStatus.Scheduled);
+        var isSlotBusy = await db.Bookings.AnyAsync(bookingRecord =>
+            bookingRecord.MasterId == masterId &&
+            bookingRecord.BookingDate == bookingDate &&
+            bookingRecord.BookingStatus == BookingStatus.Scheduled);
 
-        if (slotBusy)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status409Conflict, "Это время уже занято", null);
+        if (isSlotBusy)
+            return new BookingResult(false, StatusCodes.Status409Conflict, "Это время уже занято", null);
 
         var booking = new Models.Booking
         {
             MasterId = masterId,
             ClientId = request.ClientId,
             ChatId = request.ChatId,
-            Status = BookingStatus.Scheduled,
-            At = atUtc,
-            Description = request.Description.Trim(),
+            BookingStatus = BookingStatus.Scheduled,
+            BookingDate = bookingDate,
+            BookingDescription = request.BookingDescription.Trim(),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -42,15 +42,15 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
 
-        return new ServiceResult<BookingResponse>(true, StatusCodes.Status201Created, null, ToDto(booking));
+        return new BookingResult(true, StatusCodes.Status201Created, null, ToDto(booking));
     }
 
     public async Task<IReadOnlyList<BookingResponse>> GetMyAsync(int userId)
     {
         var bookings = await db.Bookings
             .AsNoTracking()
-            .Where(b => b.MasterId == userId || b.ClientId == userId)
-            .OrderByDescending(b => b.At)
+            .Where(bookingRecord => bookingRecord.MasterId == userId || bookingRecord.ClientId == userId)
+            .OrderByDescending(bookingRecord => bookingRecord.BookingDate)
             .ToListAsync();
 
         return bookings.Select(ToDto).ToList();
@@ -58,76 +58,88 @@ public class BookingService(BookingDbContext db, RabbitMqPublisher rabbitMq)
 
     public async Task<IReadOnlyList<BusySlotResponse>> GetBusySlotsAsync(int masterId)
     {
-        var from = DateTime.UtcNow.Date;
+        var today = DateTime.UtcNow.Date;
         return await db.Bookings
             .AsNoTracking()
-            .Where(b => b.MasterId == masterId && b.Status == BookingStatus.Scheduled && b.At >= from)
-            .OrderBy(b => b.At)
-            .Select(b => new BusySlotResponse(b.At))
+            .Where(bookingRecord =>
+                bookingRecord.MasterId == masterId &&
+                bookingRecord.BookingStatus == BookingStatus.Scheduled &&
+                bookingRecord.BookingDate >= today)
+            .OrderBy(bookingRecord => bookingRecord.BookingDate)
+            .Select(bookingRecord => new BusySlotResponse(bookingRecord.BookingDate))
             .ToListAsync();
     }
 
-    public async Task<ServiceResult<BookingResponse>> CompleteAsync(int bookingId, int masterId, CancellationToken ct)
+    public async Task<BookingResult> CompleteAsync(int bookingId, int masterId, CancellationToken cancellationToken)
     {
-        var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId, cancellationToken);
         if (booking is null)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
+            return new BookingResult(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
 
         if (booking.MasterId != masterId)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status403Forbidden, "Завершить запись может только мастер", null);
+            return new BookingResult(false, StatusCodes.Status403Forbidden, "Завершить запись может только мастер", null);
 
-        if (booking.Status != BookingStatus.Scheduled)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Завершить можно только запланированную запись", null);
+        if (booking.BookingStatus != BookingStatus.Scheduled)
+            return new BookingResult(false, StatusCodes.Status400BadRequest, "Завершить можно только запланированную запись", null);
 
-        booking.Status = BookingStatus.Completed;
+        booking.BookingStatus = BookingStatus.Completed;
         booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        var evt = new BookingCompletedEvent(
+        var completedEvent = new BookingCompletedEvent(
             Guid.NewGuid(),
-            booking.Id,
+            booking.BookingId,
             booking.ChatId,
             booking.MasterId,
             booking.ClientId,
             booking.UpdatedAt);
 
-        await rabbitMq.PublishBookingCompletedAsync(evt, ct);
+        await rabbitMq.PublishBookingCompletedAsync(completedEvent, cancellationToken);
 
-        return new ServiceResult<BookingResponse>(true, StatusCodes.Status200OK, null, ToDto(booking));
+        return new BookingResult(true, StatusCodes.Status200OK, null, ToDto(booking));
     }
 
-    public async Task<ServiceResult<BookingResponse>> CancelAsync(int bookingId, int userId, CancellationToken ct)
+    public async Task<BookingResult> CancelAsync(int bookingId, int userId, CancellationToken cancellationToken)
     {
-        var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
+        var booking = await db.Bookings.FirstOrDefaultAsync(bookingRecord => bookingRecord.BookingId == bookingId, cancellationToken);
         if (booking is null)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
+            return new BookingResult(false, StatusCodes.Status404NotFound, "Запись не найдена", null);
 
         if (booking.MasterId != userId && booking.ClientId != userId)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status403Forbidden, "Отменить запись может только её участник", null);
+            return new BookingResult(false, StatusCodes.Status403Forbidden, "Отменить запись может только её участник", null);
 
-        if (booking.Status != BookingStatus.Scheduled)
-            return new ServiceResult<BookingResponse>(false, StatusCodes.Status400BadRequest, "Отменить можно только запланированную запись", null);
+        if (booking.BookingStatus != BookingStatus.Scheduled)
+            return new BookingResult(false, StatusCodes.Status400BadRequest, "Отменить можно только запланированную запись", null);
 
-        booking.Status = BookingStatus.Canceled;
+        booking.BookingStatus = BookingStatus.Canceled;
         booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        var evt = new BookingCanceledEvent(
+        var canceledEvent = new BookingCanceledEvent(
             Guid.NewGuid(),
-            booking.Id,
+            booking.BookingId,
             booking.ChatId,
             booking.MasterId,
             booking.ClientId,
             userId,
             booking.MasterId == userId,
-            booking.At,
+            booking.BookingDate,
             booking.UpdatedAt);
 
-        await rabbitMq.PublishBookingCanceledAsync(evt, ct);
+        await rabbitMq.PublishBookingCanceledAsync(canceledEvent, cancellationToken);
 
-        return new ServiceResult<BookingResponse>(true, StatusCodes.Status200OK, null, ToDto(booking));
+        return new BookingResult(true, StatusCodes.Status200OK, null, ToDto(booking));
     }
 
-    private static BookingResponse ToDto(Models.Booking b) =>
-        new(b.Id, b.MasterId, b.ClientId, b.ChatId, b.Status, b.At, b.Description, b.CreatedAt, b.UpdatedAt);
+    private static BookingResponse ToDto(Models.Booking bookingRecord) =>
+        new(
+            bookingRecord.BookingId,
+            bookingRecord.MasterId,
+            bookingRecord.ClientId,
+            bookingRecord.ChatId,
+            bookingRecord.BookingStatus,
+            bookingRecord.BookingDate,
+            bookingRecord.BookingDescription,
+            bookingRecord.CreatedAt,
+            bookingRecord.UpdatedAt);
 }

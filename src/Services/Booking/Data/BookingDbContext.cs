@@ -12,10 +12,10 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
         modelBuilder.Entity<Models.Booking>(entity =>
         {
             entity.ToTable("bookings");
-            entity.HasKey(b => b.Id);
-            entity.Property(b => b.Description).HasMaxLength(1000).IsRequired();
-            entity.HasIndex(b => new { b.MasterId, b.At });
-            entity.HasIndex(b => b.ClientId);
+            entity.HasKey(bookingRecord => bookingRecord.BookingId);
+            entity.Property(bookingRecord => bookingRecord.BookingDescription).HasMaxLength(1000).IsRequired();
+            entity.HasIndex(bookingRecord => new { bookingRecord.MasterId, bookingRecord.BookingDate });
+            entity.HasIndex(bookingRecord => bookingRecord.ClientId);
         });
     }
 }

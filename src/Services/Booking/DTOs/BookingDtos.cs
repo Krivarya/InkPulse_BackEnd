@@ -10,21 +10,21 @@ public record CreateBookingRequest(
     [Range(1, int.MaxValue, ErrorMessage = "Некорректный ClientId")]
     int ClientId,
 
-    DateTime At,
+    DateTime BookingDate,
 
     [Required(ErrorMessage = "Описание обязательно")]
     [StringLength(1000, MinimumLength = 2, ErrorMessage = "Описание должно быть от 2 до 1000 символов")]
-    string Description
+    string BookingDescription
 );
 
 public record BookingResponse(
-    int Id,
+    int BookingId,
     int MasterId,
     int ClientId,
     int ChatId,
-    BookingStatus Status,
-    DateTime At,
-    string Description,
+    BookingStatus BookingStatus,
+    DateTime BookingDate,
+    string BookingDescription,
     DateTime CreatedAt,
     DateTime UpdatedAt
 );
@@ -48,6 +48,6 @@ public record BookingCanceledEvent(
     int ClientId,
     int CanceledByUserId,
     bool CanceledByMaster,
-    DateTime At,
+    DateTime BookingDate,
     DateTime CanceledAt
 );

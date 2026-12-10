@@ -30,35 +30,35 @@ public class CommunitiesController(CommunitiesService service) : ControllerBase
             return Unauthorized(new { message = "Некорректный токен" });
 
         var result = await service.CreateReviewAsync(userId, request);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return StatusCode(result.StatusCode, result.Data);
     }
 
     [Authorize]
-    [HttpPut("{id:int}")]
-    public async Task<ActionResult<ReviewResponse>> Update(int id, [FromBody] UpdateReviewRequest request)
+    [HttpPut("{reviewId:int}")]
+    public async Task<ActionResult<ReviewResponse>> Update(int reviewId, [FromBody] UpdateReviewRequest request)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.UpdateReviewAsync(id, userId, request);
-        if (!result.Success)
+        var result = await service.UpdateReviewAsync(reviewId, userId, request);
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return Ok(result.Data);
     }
 
     [Authorize]
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    [HttpDelete("{reviewId:int}")]
+    public async Task<IActionResult> Delete(int reviewId)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized(new { message = "Некорректный токен" });
 
-        var result = await service.DeleteReviewAsync(id, userId);
-        if (!result.Success)
+        var result = await service.DeleteReviewAsync(reviewId, userId);
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         return NoContent();
@@ -66,7 +66,7 @@ public class CommunitiesController(CommunitiesService service) : ControllerBase
 
     private bool TryGetUserId(out int userId)
     {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(sub, out userId);
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
     }
 }

@@ -13,20 +13,20 @@ public class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(
         modelBuilder.Entity<Models.Chat>(entity =>
         {
             entity.ToTable("chats");
-            entity.HasKey(c => c.Id);
-            entity.HasIndex(c => new { c.MasterId, c.ClientId }).IsUnique();
+            entity.HasKey(chatRecord => chatRecord.Id);
+            entity.HasIndex(chatRecord => new { chatRecord.MasterId, chatRecord.ClientId }).IsUnique();
         });
 
         modelBuilder.Entity<Message>(entity =>
         {
             entity.ToTable("messages");
-            entity.HasKey(m => m.Id);
-            entity.Property(m => m.Text).HasMaxLength(4000).IsRequired();
-            entity.HasIndex(m => new { m.ChatId, m.CreatedAt });
+            entity.HasKey(messageRecord => messageRecord.Id);
+            entity.Property(messageRecord => messageRecord.Text).HasMaxLength(4000).IsRequired();
+            entity.HasIndex(messageRecord => new { messageRecord.ChatId, messageRecord.CreatedAt });
 
-            entity.HasOne(m => m.Chat)
-                .WithMany(c => c.Messages)
-                .HasForeignKey(m => m.ChatId)
+            entity.HasOne(messageRecord => messageRecord.Chat)
+                .WithMany(chatRecord => chatRecord.Messages)
+                .HasForeignKey(messageRecord => messageRecord.ChatId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

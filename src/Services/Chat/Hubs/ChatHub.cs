@@ -15,8 +15,8 @@ public class ChatHub(ChatDbContext db, ChatService chatService) : Hub
         if (!TryGetUserId(out var userId))
             throw new HubException("Некорректный токен");
 
-        var hasAccess = await db.Chats.AnyAsync(c =>
-            c.Id == chatId && (c.MasterId == userId || c.ClientId == userId));
+        var hasAccess = await db.Chats.AnyAsync(chatRecord =>
+            chatRecord.Id == chatId && (chatRecord.MasterId == userId || chatRecord.ClientId == userId));
 
         if (!hasAccess)
             throw new HubException("Нет доступа к этому чату");
@@ -30,13 +30,13 @@ public class ChatHub(ChatDbContext db, ChatService chatService) : Hub
             throw new HubException("Некорректный токен");
 
         var result = await chatService.SendMessageAsync(chatId, userId, text);
-        if (!result.Success)
+        if (!result.Ok)
             throw new HubException(result.Error ?? "Ошибка отправки сообщения");
     }
 
     private bool TryGetUserId(out int userId)
     {
-        var sub = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
-        return int.TryParse(sub, out userId);
+        var userIdClaim = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
     }
 }

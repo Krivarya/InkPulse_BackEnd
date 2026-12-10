@@ -16,7 +16,7 @@ public class AuthController(AuthService service) : ControllerBase
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
     {
         var result = await service.RegisterAsync(request);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         SetRefreshCookie(result.Data!.RefreshToken);
@@ -27,7 +27,7 @@ public class AuthController(AuthService service) : ControllerBase
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request)
     {
         var result = await service.LoginAsync(request);
-        if (!result.Success)
+        if (!result.Ok)
             return StatusCode(result.StatusCode, new { message = result.Error });
 
         SetRefreshCookie(result.Data!.RefreshToken);
@@ -45,7 +45,7 @@ public class AuthController(AuthService service) : ControllerBase
             return Unauthorized(new { message = "Refresh token отсутствует" });
 
         var result = await service.RefreshAsync(new RefreshRequest(token));
-        if (!result.Success)
+        if (!result.Ok)
         {
             DeleteRefreshCookie();
             return StatusCode(result.StatusCode, new { message = result.Error });
@@ -66,8 +66,8 @@ public class AuthController(AuthService service) : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> Me()
     {
-        var sub = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(sub, out var userId))
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
             return Unauthorized(new { message = "Некорректный токен" });
 
         var user = await service.GetByIdAsync(userId);

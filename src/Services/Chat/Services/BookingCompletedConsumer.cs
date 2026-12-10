@@ -42,48 +42,48 @@ public class BookingCompletedConsumer(
                 await channel.QueueBindAsync(CanceledQueue, CanceledExchange, string.Empty, cancellationToken: stoppingToken);
 
                 var completedConsumer = new AsyncEventingBasicConsumer(channel);
-                completedConsumer.ReceivedAsync += async (_, ea) =>
+                completedConsumer.ReceivedAsync += async (_, deliveryArgs) =>
                 {
                     try
                     {
-                        var json = Encoding.UTF8.GetString(ea.Body.ToArray());
-                        var evt = JsonSerializer.Deserialize<BookingCompletedEvent>(json);
-                        if (evt is not null)
+                        var json = Encoding.UTF8.GetString(deliveryArgs.Body.ToArray());
+                        var completedEvent = JsonSerializer.Deserialize<BookingCompletedEvent>(json);
+                        if (completedEvent is not null)
                         {
                             using var scope = scopeFactory.CreateScope();
                             var chatService = scope.ServiceProvider.GetRequiredService<ChatService>();
-                            await chatService.AddReviewAvailableMessageAsync(evt, stoppingToken);
+                            await chatService.AddReviewAvailableMessageAsync(completedEvent, stoppingToken);
                         }
 
-                        await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, stoppingToken);
+                        await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
                     }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Ошибка обработки BookingCompletedEvent в Chat");
-                        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, stoppingToken);
+                        await channel.BasicNackAsync(deliveryArgs.DeliveryTag, multiple: false, requeue: true, stoppingToken);
                     }
                 };
 
                 var canceledConsumer = new AsyncEventingBasicConsumer(channel);
-                canceledConsumer.ReceivedAsync += async (_, ea) =>
+                canceledConsumer.ReceivedAsync += async (_, deliveryArgs) =>
                 {
                     try
                     {
-                        var json = Encoding.UTF8.GetString(ea.Body.ToArray());
-                        var evt = JsonSerializer.Deserialize<BookingCanceledEvent>(json);
-                        if (evt is not null)
+                        var json = Encoding.UTF8.GetString(deliveryArgs.Body.ToArray());
+                        var canceledEvent = JsonSerializer.Deserialize<BookingCanceledEvent>(json);
+                        if (canceledEvent is not null)
                         {
                             using var scope = scopeFactory.CreateScope();
                             var chatService = scope.ServiceProvider.GetRequiredService<ChatService>();
-                            await chatService.AddBookingCanceledMessageAsync(evt, stoppingToken);
+                            await chatService.AddBookingCanceledMessageAsync(canceledEvent, stoppingToken);
                         }
 
-                        await channel.BasicAckAsync(ea.DeliveryTag, multiple: false, stoppingToken);
+                        await channel.BasicAckAsync(deliveryArgs.DeliveryTag, multiple: false, stoppingToken);
                     }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Ошибка обработки BookingCanceledEvent в Chat");
-                        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, stoppingToken);
+                        await channel.BasicNackAsync(deliveryArgs.DeliveryTag, multiple: false, requeue: true, stoppingToken);
                     }
                 };
 
